@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Operation: Lingua — English Escape Room</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Share+Tech+Mono&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0a0c0f;
+  --panel:#111318;
+  --panel2:#161a22;
+  --border:#ffffff0f;
+  --border2:#ffffff1a;
+  --gold:#c9a84c;
+  --gold2:#e8c96a;
+  --red:#c0392b;
+  --green:#27ae60;
+  --blue:#2980b9;
+  --text:#e8e0d0;
+  --muted:#6b7280;
+  --scan:rgba(255,255,255,.03);
+}
+
+html,body{height:100%;overflow:hidden;background:#0a0c0f;}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'DM Sans',sans-serif;
+  font-size:15px;
+  line-height:1.6;
+}
+
+/* ─── SCANLINE OVERLAY ─── */
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,var(--scan) 2px,var(--scan) 4px);z-index:0;
+}
+
+/* ─── SCREENS ─── */
+.screen{
+  position:fixed;inset:0;display:none;
+  align-items:center;justify-content:center;
+  flex-direction:column;
+  padding:24px;
+  overflow:hidden;
+}
+.screen.active{display:flex;}
+
+/* ─── INTRO SCREEN ─── */
+#intro{
+  background:radial-gradient(ellipse 120% 80% at 50% 60%,#12161d 0%,#0a0c0f 100%);
+  text-align:center;
+  gap:0;
+}
+.intro-badge{
+  font-family:'Share Tech Mono',monospace;
+  font-size:10px;letter-spacing:.3em;text-transform:uppercase;
+  color:var(--gold);
+  border:1px solid var(--gold);
+  padding:4px 16px;border-radius:2px;
+  margin-bottom:32px;
+  animation:pulse-border 2s ease infinite;
+}
+@keyframes pulse-border{0%,100%{opacity:.6;}50%{opacity:1;}}
+.intro-title{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:clamp(56px,10vw,96px);
+  line-height:.9;
+  letter-spacing:.04em;
+  color:#fff;
+  margin-bottom:8px;
+}
+.intro-title span{color:var(--gold);}
+.intro-sub{
+  font-family:'Share Tech Mono',monospace;
+  font-size:13px;color:var(--muted);letter-spacing:.08em;
+  margin-bottom:40px;
+}
+.intro-brief{
+  max-width:540px;margin:0 auto 40px;
+  font-size:14px;color:rgba(232,224,208,.65);
+  line-height:1.8;
+  border-left:2px solid var(--gold);
+  padding-left:20px;text-align:left;
+}
+.intro-brief strong{color:var(--gold);}
+.rooms-preview{
+  display:flex;gap:10px;margin-bottom:40px;flex-wrap:wrap;justify-content:center;
+}
+.room-chip{
+  font-family:'Share Tech Mono',monospace;
+  font-size:10px;letter-spacing:.1em;
+  padding:5px 12px;border-radius:2px;
+  border:1px solid var(--border2);
+  color:var(--muted);text-transform:uppercase;
+}
+.start-btn{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:22px;letter-spacing:.12em;
+  padding:14px 52px;
+  background:var(--gold);color:#0a0c0f;
+  border:none;cursor:pointer;
+  clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);
+  transition:all .2s;
+}
+.start-btn:hover{background:var(--gold2);transform:scale(1.03);}
+
+/* ─── ROOM SCREEN ─── */
+#room{
+  background:var(--bg);
+  gap:0;
+  flex-direction:column;
+  padding:0;
+  overflow:hidden;
+}
+
+/* HUD */
+.hud{
+  display:flex;align-items:center;gap:20px;
+  padding:12px 24px;
+  background:var(--panel);
+  border-bottom:1px solid var(--border2);
+  flex-shrink:0;
+}
+.hud-mission{
+  font-family:'Share Tech Mono',monospace;
+  font-size:10px;letter-spacing:.2em;color:var(--gold);text-transform:uppercase;
+}
+.hud-sep{width:1px;height:28px;background:var(--border2);}
+.rooms-dots{display:flex;gap:8px;align-items:center;}
+.rdot{
+  width:10px;height:10px;border-radius:50%;
+  border:1.5px solid var(--muted);
+  background:transparent;transition:all .4s;
+  position:relative;
+}
+.rdot.done{background:var(--green);border-color:var(--green);}
+.rdot.done::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:1px solid rgba(39,174,96,.3);}
+.rdot.current{border-color:var(--gold);}
+.rdot.current::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:1px solid rgba(201,168,76,.3);animation:ring-pulse 1.2s ease infinite;}
+@keyframes ring-pulse{0%,100%{transform:scale(1);opacity:.8;}50%{transform:scale(1.2);opacity:.4;}}
+.hud-timer{
+  margin-left:auto;
+  font-family:'Share Tech Mono',monospace;
+  font-size:14px;letter-spacing:.1em;color:var(--text);
+}
+/* Timer fixe toujours visible */
+#global-timer{
+  position:fixed;
+  top:0;right:0;
+  z-index:10000;
+  display:flex;flex-direction:column;align-items:flex-end;
+  background:var(--panel);
+  border-bottom:1px solid var(--border2);
+  border-left:1px solid var(--border2);
+  border-bottom-left-radius:8px;
+  padding:8px 16px 8px 20px;
+  pointer-events:none;
+  opacity:0;
+  transition:opacity .4s;
+}
+#global-timer.visible{opacity:1;}
+#global-timer-label{
+  font-family:'Share Tech Mono',monospace;
+  font-size:8px;letter-spacing:.25em;text-transform:uppercase;
+  color:var(--muted);margin-bottom:2px;
+}
+#global-timer-val{
+  font-family:'Share Tech Mono',monospace;
+  font-size:22px;letter-spacing:.1em;font-weight:700;
+  color:var(--text);line-height:1;
+}
+#global-timer.warning #global-timer-val{
+  color:var(--red);animation:blink .6s step-end infinite;
+}
+#global-timer.warning #global-timer-label{color:var(--red);}
+.hud-timer.warning{color:var(--red);animation:blink .6s step-end infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.3;}}
+
+/* ROOM BODY */
+.room-body{
+  flex:1;display:flex;overflow:hidden;
+  gap:0;
+}
+
+/* LEFT — Narrative */
+.room-left{
+  width:42%;flex-shrink:0;
+  padding:32px;
+  border-right:1px solid var(--border2);
+  background:linear-gradient(160deg,var(--panel) 0%,var(--bg) 100%);
+  display:flex;flex-direction:column;gap:20px;
+  overflow-y:auto;
+}
+.room-number{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:64px;line-height:1;
+  color:rgba(201,168,76,.12);
+  position:absolute;top:0;right:0;
+  pointer-events:none;user-select:none;
+}
+.room-category{
+  font-family:'Share Tech Mono',monospace;
+  font-size:10px;letter-spacing:.25em;color:var(--gold);
+  text-transform:uppercase;display:flex;align-items:center;gap:8px;
+}
+.room-category::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--gold),transparent);}
+.room-icon{font-size:32px;margin-bottom:4px;}
+.room-title{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:clamp(26px,4vw,38px);
+  line-height:1.1;letter-spacing:.04em;
+  color:#fff;
+}
+.room-story{
+  font-size:13.5px;color:rgba(232,224,208,.7);
+  line-height:1.85;
+  border-left:2px solid var(--border2);
+  padding-left:14px;
+}
+.room-story strong{color:var(--gold);}
+.room-doc{
+  background:var(--panel2);
+  border:1px solid var(--border2);
+  border-radius:4px;
+  padding:16px;
+  font-size:13px;color:rgba(232,224,208,.8);
+  line-height:1.8;
+  position:relative;
+}
+.room-doc::before{
+  content:'[ DOCUMENT INTERCEPTÉ ]';
+  display:block;
+  font-family:'Share Tech Mono',monospace;
+  font-size:9px;letter-spacing:.2em;color:var(--gold);
+  margin-bottom:10px;
+}
+.room-doc strong{color:var(--gold2);}
+.room-doc em{color:rgba(232,224,208,.5);font-style:normal;text-decoration:underline dotted;}
+
+/* RIGHT — Puzzle */
+.room-right{
+  flex:1;
+  padding:32px;
+  display:flex;flex-direction:column;gap:20px;
+  overflow-y:auto;
+  background:var(--bg);
+}
+.puzzle-label{
+  font-family:'Share Tech Mono',monospace;
+  font-size:10px;letter-spacing:.2em;color:var(--muted);text-transform:uppercase;
+}
+.puzzle-question{
+  font-family:'DM Sans',sans-serif;
+  font-size:clamp(15px,2vw,18px);font-weight:600;
+  color:var(--text);line-height:1.5;
+}
+.puzzle-question em{color:var(--gold);font-style:normal;font-weight:700;}
+
+/* Options */
+.puzzle-opts{display:flex;flex-direction:column;gap:9px;margin-top:4px;}
+.popt{
+  display:flex;align-items:flex-start;gap:14px;
+  padding:13px 16px;
+  border:1px solid var(--border2);
+  background:var(--panel);
+  cursor:pointer;transition:all .15s;
+  position:relative;overflow:hidden;
+}
+.popt::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:2px;
+  background:var(--gold);transform:scaleY(0);transition:transform .2s;transform-origin:bottom;
+}
+.popt:hover::before{transform:scaleY(1);}
+.popt:hover{background:var(--panel2);border-color:rgba(201,168,76,.2);}
+.popt.correct{border-color:var(--green);background:rgba(39,174,96,.08);}
+.popt.correct::before{background:var(--green);transform:scaleY(1);}
+.popt.wrong{border-color:var(--red);background:rgba(192,57,43,.08);}
+.popt.wrong::before{background:var(--red);transform:scaleY(1);}
+.popt.reveal{border-color:rgba(39,174,96,.3);background:rgba(39,174,96,.04);}
+.popt.disabled{cursor:default;pointer-events:none;}
+.popt-key{
+  font-family:'Share Tech Mono',monospace;
+  font-size:11px;color:var(--muted);flex-shrink:0;margin-top:2px;
+  transition:color .15s;
+}
+.popt:hover .popt-key,.popt.correct .popt-key{color:var(--gold);}
+.popt.wrong .popt-key{color:var(--red);}
+.popt-text{font-size:14px;color:rgba(232,224,208,.85);}
+
+/* Feedback */
+.pfeedback{
+  display:none;padding:12px 16px;
+  font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:.04em;
+  border-left:3px solid;
+}
+.pfeedback.show{display:block;}
+.pfeedback.ok{border-color:var(--green);color:var(--green);background:rgba(39,174,96,.06);}
+.pfeedback.ko{border-color:var(--red);color:var(--red);background:rgba(192,57,43,.06);}
+
+/* Progress (multi-step rooms) */
+.room-steps{
+  display:flex;gap:6px;align-items:center;margin-bottom:4px;
+}
+.rstep{width:20px;height:3px;border-radius:2px;background:var(--border2);}
+.rstep.done{background:var(--gold);}
+.rstep.current{background:rgba(201,168,76,.5);}
+
+/* Next / Unlock btn */
+.unlock-btn{
+  display:none;
+  font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:.1em;
+  padding:12px 32px;
+  background:transparent;
+  border:1px solid var(--gold);color:var(--gold);
+  cursor:pointer;transition:all .2s;
+  align-self:flex-start;
+  clip-path:polygon(6px 0%,100% 0%,calc(100% - 6px) 100%,0% 100%);
+}
+.unlock-btn.show{display:block;}
+.unlock-btn:hover{background:var(--gold);color:#0a0c0f;}
+.unlock-btn.final{background:var(--gold);color:#0a0c0f;}
+.unlock-btn.final:hover{background:var(--gold2);}
+
+/* ─── TRANSITION SCREEN ─── */
+#transition{
+  background:radial-gradient(ellipse at center,#0f1318 0%,#0a0c0f 100%);
+  text-align:center;gap:16px;
+}
+.tr-status{
+  font-family:'Share Tech Mono',monospace;
+  font-size:10px;letter-spacing:.3em;color:var(--green);text-transform:uppercase;
+}
+.tr-icon{font-size:52px;animation:float 2s ease infinite;}
+@keyframes float{0%,100%{transform:translateY(0);}50%{transform:translateY(-8px);}}
+.tr-title{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:clamp(36px,6vw,56px);letter-spacing:.06em;color:#fff;
+}
+.tr-sub{font-size:13px;color:var(--muted);letter-spacing:.06em;}
+.tr-next-btn{
+  font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:.1em;
+  padding:12px 40px;background:var(--panel2);border:1px solid var(--border2);
+  color:var(--text);cursor:pointer;transition:all .2s;margin-top:8px;
+}
+.tr-next-btn:hover{border-color:var(--gold);color:var(--gold);}
+
+/* ─── WIN SCREEN ─── */
+#win{
+  background:radial-gradient(ellipse 100% 80% at 50% 50%,#12160e 0%,#0a0c0f 100%);
+  text-align:center;gap:16px;
+}
+.win-badge{
+  font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:.3em;
+  color:var(--green);border:1px solid var(--green);padding:4px 16px;
+}
+.win-title{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:clamp(48px,9vw,84px);letter-spacing:.06em;
+  background:linear-gradient(135deg,var(--gold) 0%,#fff 50%,var(--gold2) 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.win-sub{font-size:14px;color:var(--muted);max-width:440px;}
+.win-stats{
+  display:flex;gap:24px;flex-wrap:wrap;justify-content:center;
+  padding:24px;border:1px solid var(--border2);background:var(--panel);
+  border-radius:2px;
+}
+.wstat{text-align:center;}
+.wstat-val{
+  font-family:'Bebas Neue',sans-serif;font-size:36px;color:var(--gold);
+  display:block;line-height:1;
+}
+.wstat-lbl{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:.1em;}
+.win-btn{
+  font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:.12em;
+  padding:13px 44px;background:var(--gold);color:#0a0c0f;border:none;cursor:pointer;
+  clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);
+  transition:all .2s;
+}
+.win-btn:hover{background:var(--gold2);}
+
+/* ─── GAME OVER SCREEN ─── */
+#gameover{
+  background:radial-gradient(ellipse at center,#160a0a 0%,#0a0c0f 100%);
+  text-align:center;gap:16px;
+}
+.go-title{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:clamp(48px,9vw,84px);letter-spacing:.06em;color:var(--red);
+}
+.go-sub{font-size:14px;color:var(--muted);max-width:400px;}
+
+/* ─── SCROLL ─── */
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);}
+
+/* ─── UNLOCK ANIMATION ─── */
+@keyframes unlock-flash{
+  0%{background:rgba(39,174,96,.0);}
+  30%{background:rgba(39,174,96,.15);}
+  100%{background:rgba(39,174,96,.0);}
+}
+.unlock-flash{animation:unlock-flash .6s ease forwards;}
+
+/* ─── RESPONSIVE ─── */
+@media(max-width:680px){
+  html,body{overflow:auto;}
+  .screen{position:relative;min-height:100vh;overflow:auto;}
+  #room{overflow:auto;flex-direction:column;}
+  .room-body{flex-direction:column;}
+  .room-left{width:100%;border-right:none;border-bottom:1px solid var(--border2);}
+  .hud-timer{font-size:12px;}
+}
+</style>
+</head>
+<body>
+
+<!-- TIMER GLOBAL — toujours visible en haut à droite -->
+<div id="global-timer">
+  <div id="global-timer-label">⏱ TIME REMAINING</div>
+  <div id="global-timer-val">15:00</div>
+</div>
+
+<!-- ═══════════════ INTRO ═══════════════ -->
+<div class="screen active" id="intro">
+  <div class="intro-badge">Classified Mission · English B1/B2</div>
+  <div class="intro-title">OPERATION<br><span>LINGUA</span></div>
+  <div class="intro-sub">// ENGLISH ESCAPE ROOM · 7 ROOMS · LEVEL B1 / B2</div>
+  <div class="intro-brief">
+    You are <strong>Agent 7</strong>, trapped inside the <strong>British Embassy</strong> after a mission went wrong. To escape, you must pass through <strong>7 locked rooms</strong>. Each room contains an <strong>English language challenge</strong>. Solve them all before the timer runs out.<br><br>
+    <strong>One mistake is allowed per room.</strong> Two mistakes and the room locks permanently.
+  </div>
+  <div class="rooms-preview">
+    <span class="room-chip">✈ Room 1 · Travel</span>
+    <span class="room-chip">🍽 Room 2 · Restaurant</span>
+    <span class="room-chip">💼 Room 3 · Work</span>
+    <span class="room-chip">🛍 Room 4 · Shopping</span>
+    <span class="room-chip">💻 Room 5 · Technology</span>
+    <span class="room-chip">🩺 Room 6 · Health</span>
+    <span class="room-chip">🎭 Room 7 · Culture</span>
+  </div>
+  <button class="start-btn" onclick="startGame()">START MISSION</button>
+</div>
+
+<!-- ═══════════════ ROOM ═══════════════ -->
+<div class="screen" id="room">
+  <div class="hud">
+    <div class="hud-mission">OPERATION LINGUA</div>
+    <div class="hud-sep"></div>
+    <div class="rooms-dots" id="hud-dots"></div>
+    <div class="hud-sep"></div>
+    <div id="hud-steps" style="font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--muted);">STEP 1/3</div>
+    <div class="hud-timer" id="hud-timer">15:00</div>
+  </div>
+  <div class="room-body">
+    <div class="room-left" id="room-left">
+      <div class="room-category" id="room-cat">Room</div>
+      <div class="room-icon" id="room-icon"></div>
+      <div class="room-title" id="room-title"></div>
+      <div class="room-story" id="room-story"></div>
+      <div class="room-doc" id="room-doc"></div>
+    </div>
+    <div class="room-right">
+      <div>
+        <div class="room-steps" id="room-steps"></div>
+        <div class="puzzle-label" id="pzl-label">DECRYPT THE CODE</div>
+      </div>
+      <div class="puzzle-question" id="pzl-question"></div>
+      <div class="puzzle-opts" id="pzl-opts"></div>
+      <div class="pfeedback" id="pzl-feedback"></div>
+      <button class="unlock-btn" id="unlock-btn" onclick="nextStep()">NEXT →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ TRANSITION ═══════════════ -->
+<div class="screen" id="transition">
+  <div class="tr-status">ROOM UNLOCKED</div>
+  <div class="tr-icon" id="tr-icon">🔓</div>
+  <div class="tr-title" id="tr-title">ACCESS GRANTED</div>
+  <div class="tr-sub" id="tr-sub">Moving to next room...</div>
+  <button class="tr-next-btn" onclick="goToNextRoom()">PROCEED →</button>
+</div>
+
+<!-- ═══════════════ WIN ═══════════════ -->
+<div class="screen" id="win">
+  <div class="win-badge">MISSION ACCOMPLISHED</div>
+  <div style="font-size:52px;">🏆</div>
+  <div class="win-title">ESCAPED!</div>
+  <div class="win-sub">Agent 7, you have successfully passed through all 7 rooms and unlocked the embassy exit. Mission complete.</div>
+  <div class="win-stats">
+    <div class="wstat"><span class="wstat-val" id="w-score">0</span><span class="wstat-lbl">Score</span></div>
+    <div class="wstat"><span class="wstat-val" id="w-rooms">7</span><span class="wstat-lbl">Rooms</span></div>
+    <div class="wstat"><span class="wstat-val" id="w-time">—</span><span class="wstat-lbl">Time left</span></div>
+    <div class="wstat"><span class="wstat-val" id="w-errors">0</span><span class="wstat-lbl">Errors</span></div>
+  </div>
+  <button class="win-btn" onclick="restartGame()">PLAY AGAIN</button>
+</div>
+
+<!-- ═══════════════ GAME OVER ═══════════════ -->
+<div class="screen" id="gameover">
+  <div style="font-size:52px;">🔒</div>
+  <div class="go-title">LOCKED IN</div>
+  <div class="go-sub" id="go-msg">Your mission has failed. The room has been permanently sealed.</div>
+  <button class="win-btn" style="margin-top:8px;" onclick="restartGame()">TRY AGAIN</button>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════
+// GAME DATA — 7 ROOMS × 3 CHALLENGES (B1/B2)
+// ════════════════════════════════════════════════════════
+const ROOMS = [
+  // ─── ROOM 1 — TRAVEL ───────────────────────────────
+  {
+    id:1, icon:'✈️', cat:'Room 01 · Travel & Transport',
+    title:'THE DEPARTURE\nLOUNGE',
+    story:'You enter the <strong>embassy\'s private departure lounge</strong>. The exit door requires a three-digit clearance code. Each digit is hidden inside an English challenge. A monitor shows intercepted communications...',
+    doc:'<strong>FROM:</strong> Embassy Security<br><strong>RE:</strong> Agent 7 Status<br><br>Our agent was last seen near Gate B12. Their flight has been <em>delayed</em> indefinitely. All passengers must proceed through <em>passport control</em> before the <em>boarding pass</em> is valid. No <em>excess baggage</em> permitted.',
+    steps:[
+      {
+        label:'FREQUENCY 01 · VOCABULARY DECRYPTION',
+        q:'The intercepted message mentions a <em>"boarding pass"</em>. In the context of air travel, what is a boarding pass?',
+        opts:['A special passport for VIP travellers','The document you need to board your flight','An identification card for embassy staff','A receipt for your checked luggage'],
+        a:1,
+        ok:'CORRECT — A boarding pass is the document issued at check-in that allows you to board the aircraft. It contains your seat number, gate and flight details.',
+        ko:'INCORRECT — A boarding pass (carte d\'embarquement) is the document you need to get on the plane. It is different from a passport.'
+      },
+      {
+        label:'FREQUENCY 02 · GRAMMAR LOCK',
+        q:'Complete the diplomatic cable: <em>"My flight _______ delayed by three hours, so I missed my connecting flight."</em>',
+        opts:['is','was','has','were'],
+        a:1,
+        ok:'CORRECT — "Was delayed" is the correct past passive form. The flight delay happened in the past, so we use the Past Simple passive.',
+        ko:'INCORRECT — We need Past Simple passive here: "was delayed". The event is completed in the past.'
+      },
+      {
+        label:'FREQUENCY 03 · SITUATION ANALYSIS',
+        q:'Agent 7 needs to travel urgently. The ticket agent says: <em>"I\'m afraid that flight is fully booked, but we have a seat on a flight with a layover in Paris."</em> What does "layover" mean?',
+        opts:['A direct flight with no stops','A stopover between two flights','A cancelled connection','A first-class upgrade'],
+        a:1,
+        ok:'CORRECT — A layover is a stop between two flights, where you wait at an intermediate airport before continuing to your final destination.',
+        ko:'INCORRECT — A layover (escale) is a waiting period between two connecting flights at an intermediate airport.'
+      }
+    ]
+  },
+
+  // ─── ROOM 2 — RESTAURANT ───────────────────────────
+  {
+    id:2, icon:'🍽️', cat:'Room 02 · Restaurant & Food',
+    title:'THE EMBASSY\nDINING ROOM',
+    story:'The second room is the <strong>formal dining room</strong>, used for diplomatic receptions. The code is locked inside three menus written in English. A waiter is setting the table — he\'s actually a security guard.',
+    doc:'<strong>TONIGHT\'S MENU</strong><br><br>Starters: Mozzarella bruschetta · <em>On the house</em><br>Main course: Grilled salmon, well done · £32<br>Dessert: Seasonal fruit tart<br><br><em>Please inform staff of any dietary requirements or allergies.</em><br>Service charge: 12.5% · Gratuity at your discretion.',
+    steps:[
+      {
+        label:'FREQUENCY 04 · MENU ANALYSIS',
+        q:'The menu says <em>"on the house"</em> next to the starter. What does this expression mean?',
+        opts:['The dish is made in-house by the chef','The dish is offered for free by the restaurant','The dish is only available at the bar','The dish requires a reservation'],
+        a:1,
+        ok:'CORRECT — "On the house" means the restaurant is offering the item for free as a gesture of hospitality. It\'s a very common expression in English-speaking restaurants.',
+        ko:'INCORRECT — "On the house" is an idiomatic expression meaning the restaurant offers this for free. It has nothing to do with where the dish is made.'
+      },
+      {
+        label:'FREQUENCY 05 · FORMALITY DECODING',
+        q:'A diplomat at the table asks: <em>"Would it be possible to have the salmon prepared medium rather than well done?"</em> This sentence is an example of:',
+        opts:['A direct order','A polite request using a conditional structure','A complaint about the food','A question about the menu price'],
+        a:1,
+        ok:'CORRECT — "Would it be possible to...?" is a B2-level polite conditional request. It\'s more formal than "Can I have..." and used in professional or formal settings.',
+        ko:'INCORRECT — "Would it be possible to...?" is a polite conditional request (B2 level), not a complaint or order. It\'s the diplomatic way to make a request.'
+      },
+      {
+        label:'FREQUENCY 06 · VOCABULARY IN CONTEXT',
+        q:'The menu mentions <em>"gratuity at your discretion"</em>. What does this mean?',
+        opts:['The tip is included in the bill','You may choose whether or not to leave a tip','You must pay a service charge','The bill is handled discreetly'],
+        a:1,
+        ok:'CORRECT — "At your discretion" means it is up to you to decide. Combined with "gratuity" (tip/pourboire), it means tipping is optional and left to the customer\'s choice.',
+        ko:'INCORRECT — "Gratuity" means tip (pourboire), and "at your discretion" means you decide. So: the tip is optional and you choose the amount.'
+      }
+    ]
+  },
+
+  // ─── ROOM 3 — WORK ─────────────────────────────────
+  {
+    id:3, icon:'💼', cat:'Room 03 · Work & Interview',
+    title:'THE AMBASSADOR\'S\nOFFICE',
+    story:'The <strong>Ambassador\'s office</strong> is locked. On the desk, three documents have been left behind — HR files, a job application, and meeting minutes. The unlock code is embedded in these professional texts.',
+    doc:'<strong>INTERVIEW NOTES — CANDIDATE: AGENT 7</strong><br><br>Strengths: Excellent communication, <em>works well under pressure</em>, proven track record in high-stakes environments.<br><br>Weaknesses: Occasionally <em>goes off-agenda</em> in meetings.<br><br>Action points: Follow up by Friday. Issue <em>NDA</em> before onboarding. <em>Probation period</em>: 3 months.',
+    steps:[
+      {
+        label:'FREQUENCY 07 · HR DOCUMENT ANALYSIS',
+        q:'The document states Agent 7 <em>"works well under pressure"</em>. In a B2 job interview, which answer best demonstrates this quality?',
+        opts:[
+          '"I never get stressed."',
+          '"I prioritise tasks, set clear deadlines and stay focused even when workloads are heavy."',
+          '"I work fast when my boss tells me to."',
+          '"Pressure doesn\'t affect me at all, I just ignore it."'
+        ],
+        a:1,
+        ok:'CORRECT — A strong B2 answer uses concrete strategies (prioritise, set deadlines, stay focused) and sounds professional. Saying "I never get stressed" is unconvincing and vague.',
+        ko:'INCORRECT — A strong interview answer (B2 level) explains HOW you manage pressure with specific strategies, not just claiming you "don\'t get stressed".'
+      },
+      {
+        label:'FREQUENCY 08 · PROFESSIONAL ENGLISH',
+        q:'The document mentions a <em>"probation period"</em>. What is a probation period in a professional context?',
+        opts:['A period of punishment in the workplace','A trial period at the start of a new job to assess performance','A paid leave given after signing a contract','A mandatory training programme'],
+        a:1,
+        ok:'CORRECT — A probation period (période d\'essai) is the initial period of employment, typically 1–6 months, during which both the employee and employer evaluate the fit.',
+        ko:'INCORRECT — A probation period is a trial period (période d\'essai) at the start of a job. Both sides can end the contract more easily during this period.'
+      },
+      {
+        label:'FREQUENCY 09 · MEETING LANGUAGE',
+        q:'The minutes say Agent 7 <em>"goes off-agenda"</em> in meetings. What does going off-agenda mean?',
+        opts:[
+          'Arriving late to meetings',
+          'Discussing topics not listed on the meeting agenda',
+          'Disagreeing with the chairperson',
+          'Taking too many notes'
+        ],
+        a:1,
+        ok:'CORRECT — "Going off-agenda" means discussing matters that were not on the planned agenda (ordre du jour). It\'s considered unprofessional as it wastes everyone\'s time.',
+        ko:'INCORRECT — To "go off-agenda" means to discuss topics not planned in the meeting agenda. It\'s like deviating from the planned order of discussion.'
+      }
+    ]
+  },
+
+  // ─── ROOM 4 — SHOPPING ─────────────────────────────
+  {
+    id:4, icon:'🛍️', cat:'Room 04 · Shopping & Services',
+    title:'THE EMBASSY\nGIFT SHOP',
+    story:'The fourth room is a <strong>secure storage area</strong> disguised as a gift shop. The shelves are full of items with price tags — all in English. Three purchase scenarios are hidden in the merchandise. Decode them to unlock the exit.',
+    doc:'<strong>RECEIPT — CLASSIFIED GOODS</strong><br><br>Item 001: Diplomatic briefcase · £299 · <em>Non-refundable</em><br>Item 002: Encrypted USB drive · £89 · <em>30-day return policy</em><br>Item 003: Burner phone · £45 · <em>As-is, no warranty</em><br><br>Total: £433 · Payment: Cash only<br><em>All items sold subject to availability. We reserve the right to refuse service.</em>',
+    steps:[
+      {
+        label:'FREQUENCY 10 · CONSUMER ENGLISH',
+        q:'Item 001 is marked <em>"non-refundable"</em>. A customer says: <em>"I\'d like to return this briefcase — I\'ve changed my mind."</em> What will the shop assistant most likely say?',
+        opts:[
+          '"Of course, here is your full refund."',
+          '"I\'m afraid this item is non-refundable. We cannot process a return."',
+          '"Please come back next week."',
+          '"We can offer you an exchange."'
+        ],
+        a:1,
+        ok:'CORRECT — "Non-refundable" means no refund is possible. The correct professional response clearly and politely communicates this policy, regardless of the customer\'s reason.',
+        ko:'INCORRECT — "Non-refundable" (non remboursable) means the shop cannot give money back. The correct response must enforce this policy professionally.'
+      },
+      {
+        label:'FREQUENCY 11 · NEGOTIATION LANGUAGE',
+        q:'Agent 7 sees a briefcase but says: <em>"The quality doesn\'t justify the price. This is poor value for money."</em> What does <em>"value for money"</em> mean?',
+        opts:[
+          'The item is very cheap',
+          'The item\'s quality matches what you pay — good or bad ratio',
+          'The item has a discount applied',
+          'The item is worth more than it costs'
+        ],
+        a:1,
+        ok:'CORRECT — "Value for money" (rapport qualité-prix) describes whether an item is worth its price. "Good value for money" = worth it. "Poor value for money" = not worth the price.',
+        ko:'INCORRECT — "Value for money" refers to the quality-to-price ratio (rapport qualité-prix). It can be good or poor depending on whether the quality justifies the cost.'
+      },
+      {
+        label:'FREQUENCY 12 · FORMAL COMPLAINT',
+        q:'Item 003 arrived damaged. Agent 7 writes a complaint email opening with: <em>"I am writing to bring to your attention a serious issue regarding my recent purchase."</em> This sentence is:',
+        opts:[
+          'Too informal for a professional complaint',
+          'A correct, formal B2-level complaint opening',
+          'A request for a refund',
+          'An apology to the company'
+        ],
+        a:1,
+        ok:'CORRECT — "I am writing to bring to your attention..." is a perfect formal complaint opener at B2 level. It\'s professional, clear, and signals the purpose without being aggressive.',
+        ko:'INCORRECT — "I am writing to bring to your attention..." is a formal, professional complaint opener. It\'s exactly the style expected at B2 level in formal written English.'
+      }
+    ]
+  },
+
+  // ─── ROOM 5 — TECHNOLOGY ───────────────────────────
+  {
+    id:5, icon:'💻', cat:'Room 05 · Technology & Networks',
+    title:'THE SERVER\nROOM',
+    story:'You reach the <strong>embassy server room</strong>, humming with encrypted data. Three terminals are active, each displaying a different cybersecurity scenario. Crack the English codes to regain access to the main system.',
+    doc:'<strong>SECURITY ALERT — CLASSIFIED</strong><br><br>STATUS: <em>Breach detected</em> · Timestamp: 03:42 UTC<br>THREAT: Suspected <em>phishing</em> attack via email.<br>ACTION REQUIRED: Verify <em>two-factor authentication</em>. Do not click suspicious links. Report any <em>data privacy</em> violations immediately.<br><br><em>The algorithm has flagged 3 anomalies. System will reboot in 15 minutes.</em>',
+    steps:[
+      {
+        label:'FREQUENCY 13 · CYBERSECURITY ANALYSIS',
+        q:'The security alert warns of a <em>phishing</em> attack. An employee receives this email: <em>"Your account has been compromised. Click here immediately to reset your password."</em> What should they do?',
+        opts:[
+          'Click the link immediately to protect their account',
+          'Delete the email and report it — this is a classic phishing attempt',
+          'Forward it to all colleagues',
+          'Reply to the sender asking for more information'
+        ],
+        a:1,
+        ok:'CORRECT — This is a textbook phishing email. Legitimate companies never ask you to click urgent links to reset passwords via unsolicited email. The correct action is to delete and report it.',
+        ko:'INCORRECT — This is a phishing email (hameçonnage). Never click suspicious links. Report it to your IT security team and delete the email immediately.'
+      },
+      {
+        label:'FREQUENCY 14 · TECH VOCABULARY',
+        q:'The alert says the system will <em>"reboot"</em> in 15 minutes and mentions <em>"two-factor authentication"</em>. What is two-factor authentication (2FA)?',
+        opts:[
+          'Using two different passwords for one account',
+          'A security process requiring two forms of verification to access an account',
+          'Logging into two accounts simultaneously',
+          'A double encryption protocol for servers'
+        ],
+        a:1,
+        ok:'CORRECT — 2FA (double authentification) requires two forms of verification: typically your password PLUS a second method (SMS code, authenticator app, fingerprint). It significantly improves security.',
+        ko:'INCORRECT — Two-factor authentication requires TWO different types of verification (e.g., password + SMS code), not just two passwords. It adds a second layer of security.'
+      },
+      {
+        label:'FREQUENCY 15 · AI & ALGORITHMS',
+        q:'The report states: <em>"The algorithm has flagged 3 anomalies."</em> In this context, which definition of "algorithm" is most accurate?',
+        opts:[
+          'A mathematical equation used in physics',
+          'A set of rules a computer follows to analyse data and identify patterns',
+          'A coding language used by programmers',
+          'A type of encryption key used in cybersecurity'
+        ],
+        a:1,
+        ok:'CORRECT — In computing and AI, an algorithm is a set of instructions or rules that a system follows to process data, detect patterns, and produce outputs — such as flagging security anomalies.',
+        ko:'INCORRECT — An algorithm (algorithme) in computing is a defined set of rules a computer follows to process information and produce results, like flagging unusual activity in a security system.'
+      }
+    ]
+  },
+
+  // ─── ROOM 6 — HEALTH ───────────────────────────────
+  {
+    id:6, icon:'🩺', cat:'Room 06 · Health & Medical',
+    title:'THE EMBASSY\nMEDICAL BAY',
+    story:'The sixth room is the <strong>embassy medical bay</strong>. Agent 7 must convince the on-duty doctor to grant access to the secure exit. The doctor speaks only formal medical English and asks three clinical questions.',
+    doc:'<strong>MEDICAL FILE — AGENT 7</strong><br><br>Status: Active field agent<br>Allergies: Penicillin<br>Current medication: None<br>Last check-up: 6 months ago<br><br>Notes: <em>Patient reports feeling under the weather. Symptoms include dizziness and shortness of breath. No fractures. Doctor recommends rest and follow-up within 48 hours if symptoms persist.</em>',
+    steps:[
+      {
+        label:'FREQUENCY 16 · MEDICAL VOCABULARY',
+        q:'Agent 7\'s file says they are <em>"feeling under the weather"</em> with <em>"shortness of breath"</em>. The doctor asks: <em>"Are these symptoms acute or chronic?"</em> What is the correct interpretation?',
+        opts:[
+          '"Acute" means long-term; "chronic" means sudden and severe',
+          '"Acute" means sudden and intense; "chronic" means persistent over a long period',
+          'Both terms mean the same thing in medical English',
+          '"Acute" means mild; "chronic" means very severe'
+        ],
+        a:1,
+        ok:'CORRECT — In medical English: "acute" = sudden onset, short duration (e.g., acute pain); "chronic" = long-lasting, persistent condition (e.g., chronic illness). These are key B2 medical terms.',
+        ko:'INCORRECT — Medical distinction: "acute" (aigu) = sudden, intense, short-term; "chronic" (chronique) = persistent, long-lasting. This is essential medical vocabulary at B2 level.'
+      },
+      {
+        label:'FREQUENCY 17 · DOCTOR-PATIENT DIALOGUE',
+        q:'The doctor says: <em>"Given your penicillin allergy, I\'ll prescribe an alternative antibiotic. You\'ll collect it from the pharmacy on the ground floor."</em> What does "prescribe" mean here?',
+        opts:[
+          'The doctor buys the medication for you',
+          'The doctor writes an official authorisation for you to obtain medication',
+          'The doctor administers the medication directly',
+          'The doctor recommends a natural remedy'
+        ],
+        a:1,
+        ok:'CORRECT — To prescribe means to write a prescription (ordonnance) — an official document authorising a patient to receive specific medication from a pharmacy. The doctor doesn\'t supply the medicine directly.',
+        ko:'INCORRECT — To prescribe (prescrire) means the doctor writes a prescription (ordonnance) authorising you to obtain medication at a pharmacy. The doctor does not give you the medicine directly.'
+      },
+      {
+        label:'FREQUENCY 18 · HEALTH SYSTEMS',
+        q:'The doctor mentions: <em>"As a GP, I can refer you to a specialist if your condition doesn\'t improve."</em> What does "refer you to a specialist" mean?',
+        opts:[
+          'Discharge you from the medical bay immediately',
+          'Officially direct you to see a specialist doctor for further assessment',
+          'Prescribe specialist medication without further appointments',
+          'Transfer your medical file to another country'
+        ],
+        a:1,
+        ok:'CORRECT — A referral means the GP (General Practitioner / médecin généraliste) officially directs you to a specialist doctor (spécialiste) for further examination. GPs are the first point of medical contact.',
+        ko:'INCORRECT — A referral (orientation vers un spécialiste) means your GP directs you to a specialist for further assessment. GPs are generalists who coordinate specialist care.'
+      }
+    ]
+  },
+
+  // ─── ROOM 7 — CULTURE ──────────────────────────────
+  {
+    id:7, icon:'🎭', cat:'Room 07 · Culture & Society',
+    title:'THE GALLERY\nCODE FINALE',
+    story:'The final room: the <strong>embassy cultural gallery</strong>. Three artworks hang on the walls — each concealing the last code fragments. To unlock the exit, you must demonstrate mastery of cultural and societal English at B2 level.',
+    doc:'<strong>CURATOR\'S NOTE — EXHIBITION: "GLOBAL VOICES"</strong><br><br>This exhibition explores the tension between <em>globalisation</em> and <em>cultural identity</em>. Works examine concepts of <em>social mobility</em>, the <em>digital divide</em>, and the role of <em>media</em> in shaping public opinion. The exhibit challenges the viewer to question <em>cultural appropriation</em> and the ethics of representation.',
+    steps:[
+      {
+        label:'FREQUENCY 19 · CULTURAL ANALYSIS',
+        q:'The exhibition note refers to the tension between <em>"globalisation"</em> and <em>"cultural identity"</em>. Which sentence best describes this tension at B2 level?',
+        opts:[
+          '"Globalisation means everyone speaks the same language."',
+          '"As the world becomes more interconnected, local cultures risk losing their distinctiveness to dominant global trends."',
+          '"Cultural identity is only important in developing countries."',
+          '"Globalisation is always negative for traditional cultures."'
+        ],
+        a:1,
+        ok:'CORRECT — This B2 answer acknowledges complexity: globalisation increases connectivity BUT risks cultural homogenisation. It avoids absolute statements, which is key in B2 academic and critical English.',
+        ko:'INCORRECT — The best B2 answer acknowledges nuance. Globalisation increases global connectivity but may threaten local cultural distinctiveness. Avoid oversimplified or absolute statements.'
+      },
+      {
+        label:'FREQUENCY 20 · MEDIA & SOCIETY',
+        q:'The note says the media shapes <em>"public opinion"</em>. A museum visitor argues: <em>"The media\'s power to influence public opinion raises serious concerns about bias and misinformation."</em> This statement reflects:',
+        opts:[
+          'A conspiracy theory with no academic basis',
+          'A legitimate B2-level critical analysis of media influence on society',
+          'An opinion only relevant to non-democratic countries',
+          'A straightforward factual observation with no controversy'
+        ],
+        a:1,
+        ok:'CORRECT — This is a balanced, evidence-based critical statement typical of B2 academic English. It acknowledges media influence, identifies potential risks (bias, misinformation) without making absolute claims.',
+        ko:'INCORRECT — This is a valid critical perspective on media influence — a key B2 topic. It reflects academic discourse about the role of media in shaping, and sometimes distorting, public opinion.'
+      },
+      {
+        label:'FREQUENCY 21 · FINAL UNLOCK',
+        q:'The exhibition challenges viewers on <em>"cultural appropriation"</em>. Which definition best reflects this concept at B2 level?',
+        opts:[
+          'The celebration of another culture\'s traditions through tourism',
+          'The adoption of elements from a minority culture by members of a dominant culture, often without proper understanding or respect',
+          'The legal protection of cultural heritage sites worldwide',
+          'The natural blending of cultures that occurs through immigration'
+        ],
+        a:1,
+        ok:'MISSION COMPLETE — Cultural appropriation is the adoption of cultural elements (fashion, music, symbols) from a marginalised group by a dominant group, often without credit, context, or respect. You have escaped the embassy. Well done, Agent 7.',
+        ko:'INCORRECT — Cultural appropriation refers specifically to dominant cultures adopting elements from marginalised cultures without understanding or respect. It is different from cultural exchange or appreciation.'
+      }
+    ]
+  }
+];
+
+// ════════════════════════════════════════════════════════
+// GAME STATE
+// ════════════════════════════════════════════════════════
+let roomIdx = 0;
+let stepIdx = 0;
+let errors = 0;    // errors in current step
+let totalErrors = 0;
+let answered = false;
+let score = 0;
+let timerInterval = null;
+let secondsLeft = 15 * 60; // 15 minutes
+let gameActive = false;
+
+// ════════════════════════════════════════════════════════
+// CORE FUNCTIONS
+// ════════════════════════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function startGame() {
+  roomIdx = 0; stepIdx = 0; errors = 0; totalErrors = 0;
+  score = 0; answered = false; secondsLeft = 15 * 60; gameActive = true;
+  // Afficher le timer global
+  const gt = document.getElementById('global-timer');
+  if(gt) gt.className = 'visible';
+  buildHudDots();
+  loadRoom();
+  showScreen('room');
+  startTimer();
+}
+
+function restartGame() {
+  clearInterval(timerInterval);
+  startGame();
+  showScreen('intro');
+}
+
+// ─── TIMER ───────────────────────────────────────────
+function startTimer() {
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    if (!gameActive) return;
+    secondsLeft--;
+    updateTimerDisplay();
+    if (secondsLeft <= 0) {
+      clearInterval(timerInterval);
+      gameOver('Time is up. The embassy has gone into lockdown. Mission failed.');
+    }
+  }, 1000);
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(secondsLeft / 60);
+  const s = secondsLeft % 60;
+  const str = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  // HUD dans la room
+  const el = document.getElementById('hud-timer');
+  if(el){ el.textContent = str; el.className = secondsLeft <= 120 ? 'hud-timer warning' : 'hud-timer'; }
+  // Timer global fixe
+  const gv = document.getElementById('global-timer-val');
+  const gt = document.getElementById('global-timer');
+  if(gv) gv.textContent = str;
+  if(gt) gt.className = secondsLeft <= 120 ? 'visible warning' : 'visible';
+}
+
+// ─── HUD DOTS ─────────────────────────────────────────
+function buildHudDots() {
+  const c = document.getElementById('hud-dots');
+  c.innerHTML = '';
+  ROOMS.forEach((r,i) => {
+    const d = document.createElement('div');
+    d.className = 'rdot' + (i < roomIdx ? ' done' : i === roomIdx ? ' current' : '');
+    d.title = r.cat;
+    c.appendChild(d);
+  });
+}
+
+function updateHudDots() {
+  const dots = document.querySelectorAll('.rdot');
+  dots.forEach((d,i) => {
+    d.className = 'rdot' + (i < roomIdx ? ' done' : i === roomIdx ? ' current' : '');
+  });
+}
+
+// ─── LOAD ROOM ────────────────────────────────────────
+function loadRoom() {
+  const room = ROOMS[roomIdx];
+  errors = 0; stepIdx = 0; answered = false;
+
+  // Left panel
+  document.getElementById('room-cat').textContent = room.cat;
+  document.getElementById('room-icon').textContent = room.icon;
+  document.getElementById('room-title').innerHTML = room.title.replace('\n','<br>');
+  document.getElementById('room-story').innerHTML = room.story;
+  document.getElementById('room-doc').innerHTML = room.doc;
+
+  // Step indicators
+  buildStepDots(room.steps.length);
+
+  // HUD steps
+  document.getElementById('hud-steps').textContent = `STEP 1/${room.steps.length}`;
+
+  // Load first step
+  loadStep();
+  updateHudDots();
+}
+
+function buildStepDots(n) {
+  const c = document.getElementById('room-steps');
+  c.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement('div');
+    d.className = 'rstep' + (i === 0 ? ' current' : '');
+    c.appendChild(d);
+  }
+}
+
+function updateStepDots() {
+  const dots = document.querySelectorAll('.rstep');
+  const room = ROOMS[roomIdx];
+  dots.forEach((d,i) => {
+    d.className = 'rstep' + (i < stepIdx ? ' done' : i === stepIdx ? ' current' : '');
+  });
+  document.getElementById('hud-steps').textContent = `STEP ${stepIdx+1}/${room.steps.length}`;
+}
+
+// ─── LOAD STEP ────────────────────────────────────────
+function loadStep() {
+  const step = ROOMS[roomIdx].steps[stepIdx];
+  answered = false;
+
+  document.getElementById('pzl-label').textContent = step.label;
+  document.getElementById('pzl-question').innerHTML = step.q;
+  document.getElementById('pzl-feedback').className = 'pfeedback';
+  document.getElementById('pzl-feedback').textContent = '';
+  document.getElementById('unlock-btn').className = 'unlock-btn';
+
+  const keys = ['01','02','03','04'];
+  const opts = document.getElementById('pzl-opts');
+  opts.innerHTML = '';
+  step.opts.forEach((opt,i) => {
+    const btn = document.createElement('div');
+    btn.className = 'popt';
+    btn.dataset.i = i;
+    btn.innerHTML = `<span class="popt-key">[${keys[i]}]</span><span class="popt-text">${opt}</span>`;
+    btn.addEventListener('click', () => pickAnswer(i));
+    opts.appendChild(btn);
+  });
+
+  updateStepDots();
+
+  // Animate card area
+  opts.style.opacity = '0';
+  opts.style.transform = 'translateY(10px)';
+  setTimeout(() => {
+    opts.style.transition = 'all .3s ease';
+    opts.style.opacity = '1';
+    opts.style.transform = 'translateY(0)';
+  }, 50);
+}
+
+// ─── ANSWER ───────────────────────────────────────────
+function pickAnswer(i) {
+  if (answered) return;
+  answered = true;
+
+  const step = ROOMS[roomIdx].steps[stepIdx];
+  const btns = document.querySelectorAll('.popt');
+  btns.forEach(b => b.classList.add('disabled'));
+
+  const fb = document.getElementById('pzl-feedback');
+  const isCorrect = (i === step.a);
+
+  if (isCorrect) {
+    btns[i].classList.add('correct');
+    fb.textContent = '✓ ' + step.ok;
+    fb.className = 'pfeedback show ok';
+    score += (errors === 0 ? 10 : 5);
+
+    // Show correct answer highlight
+    btns[step.a].classList.remove('reveal');
+
+    const isLastStep = stepIdx === ROOMS[roomIdx].steps.length - 1;
+    const isLastRoom = roomIdx === ROOMS.length - 1;
+
+    const unlockBtn = document.getElementById('unlock-btn');
+    unlockBtn.classList.add('show');
+
+    if (isLastStep && isLastRoom) {
+      unlockBtn.textContent = '🏆 ESCAPE THE EMBASSY';
+      unlockBtn.classList.add('final');
+    } else if (isLastStep) {
+      unlockBtn.textContent = 'UNLOCK ROOM →';
+      unlockBtn.classList.add('final');
+    } else {
+      unlockBtn.textContent = 'NEXT CHALLENGE →';
+    }
+  } else {
+    btns[i].classList.add('wrong');
+    btns[step.a].classList.add('reveal');
+    fb.textContent = '✗ ' + step.ko;
+    fb.className = 'pfeedback show ko';
+    errors++;
+    totalErrors++;
+
+    if (errors >= 2) {
+      // Room fails
+      setTimeout(() => {
+        gameOver(`Room ${roomIdx + 1} is permanently sealed. You made ${errors} mistakes.`);
+      }, 2000);
+      return;
+    }
+
+    // Allow retry after seeing feedback — re-enable on next click BUT same answer revealed
+    // Actually: one more chance
+    setTimeout(() => {
+      answered = false;
+      btns.forEach(b => {
+        b.classList.remove('disabled','wrong','reveal');
+        if (!b.classList.contains('correct')) b.classList.remove('correct');
+      });
+      fb.className = 'pfeedback';
+    }, 2500);
+  }
+}
+
+// ─── NEXT STEP / ROOM ─────────────────────────────────
+function nextStep() {
+  const room = ROOMS[roomIdx];
+  const isLastStep = stepIdx === room.steps.length - 1;
+
+  if (isLastStep) {
+    const isLastRoom = roomIdx === ROOMS.length - 1;
+    if (isLastRoom) {
+      // WIN
+      clearInterval(timerInterval);
+      gameActive = false;
+      showWin();
+    } else {
+      // Next room transition
+      showTransition();
+    }
+  } else {
+    stepIdx++;
+    loadStep();
+    document.getElementById('room-right') && document.getElementById('room-right').scrollTo({top:0,behavior:'smooth'});
+  }
+}
+
+function showTransition() {
+  const room = ROOMS[roomIdx];
+  document.getElementById('tr-icon').textContent = '🔓';
+  document.getElementById('tr-title').textContent = `ROOM ${room.id} CLEARED`;
+  document.getElementById('tr-sub').textContent = `${room.cat} — Access granted. Proceed to the next room.`;
+  showScreen('transition');
+  // Flash the room body
+  document.getElementById('room-body') && document.getElementById('room-body').classList.add('unlock-flash');
+}
+
+function goToNextRoom() {
+  roomIdx++;
+  stepIdx = 0;
+  errors = 0;
+  answered = false;
+  loadRoom();
+  showScreen('room');
+}
+
+// ─── WIN ──────────────────────────────────────────────
+function showWin() {
+  const m = Math.floor(secondsLeft / 60);
+  const s = secondsLeft % 60;
+  // Cacher le timer global
+  const gt = document.getElementById('global-timer');
+  if(gt) gt.className = '';
+  document.getElementById('w-score').textContent = score;
+  document.getElementById('w-rooms').textContent = ROOMS.length;
+  document.getElementById('w-time').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  document.getElementById('w-errors').textContent = totalErrors;
+  showScreen('win');
+}
+
+// ─── GAME OVER ────────────────────────────────────────
+function gameOver(msg) {
+  gameActive = false;
+  clearInterval(timerInterval);
+  // Cacher le timer global
+  const gt = document.getElementById('global-timer');
+  if(gt) gt.className = '';
+  document.getElementById('go-msg').textContent = msg;
+  showScreen('gameover');
+}
+</script>
+</body>
+</html>
